@@ -182,3 +182,4 @@ if [[ ! "$login_shell" -ef "$zsh_path" ]]; then
 fi
 
 echo "✔ Setup complete. Logout and SSH back in to see changes!"
+

@@ -31,15 +31,32 @@ echo "🚀 Starting Zsh setup..."
 # --- 1. Install System Packages ---
 # Note: We do NOT install fzf or zoxide via apt because Ubuntu repos are often too old
 # to support features like "fzf --zsh" or recent zoxide flags.
-PACKAGES="zsh git curl tmux bat btop"
+PACKAGES=(zsh git curl tmux bat btop)
 
 install_packages() {
   if command -v apt >/dev/null 2>&1; then
-    sudo apt update && sudo apt install -y $PACKAGES
+    sudo apt update && sudo apt install -y "$@"
   elif command -v dnf >/dev/null 2>&1; then
-    sudo dnf install -y $PACKAGES
+    local pkg
+    local -a repo_packages=() upstream_packages=()
+    for pkg in "$@"; do
+      if [[ "$pkg" == bat || "$pkg" == btop ]] && ! dnf -q list --available "$pkg" >/dev/null; then
+        upstream_packages+=("$pkg")
+      else
+        repo_packages+=("$pkg")
+      fi
+    done
+    if (( ${#upstream_packages[@]} )); then
+      repo_packages+=(rpm-build)
+    fi
+    if (( ${#repo_packages[@]} )); then
+      sudo dnf install -y "${repo_packages[@]}"
+    fi
+    if (( ${#upstream_packages[@]} )); then
+      bash "$SCRIPT_DIR/install-release-rpms.sh" "${upstream_packages[@]}"
+    fi
   elif command -v yum >/dev/null 2>&1; then
-    sudo yum install -y $PACKAGES
+    sudo yum install -y "$@"
   else
     echo "Error: No supported package manager found (apt/dnf/yum)"
     exit 1
@@ -56,17 +73,16 @@ is_missing() {
 }
 
 # Check if any package is missing
-MISSING_PACKAGES=""
-for pkg in $PACKAGES; do
+MISSING_PACKAGES=()
+for pkg in "${PACKAGES[@]}"; do
   if is_missing "$pkg"; then
-    MISSING_PACKAGES="$MISSING_PACKAGES $pkg"
+    MISSING_PACKAGES+=("$pkg")
   fi
 done
 
-if [ -n "$MISSING_PACKAGES" ]; then
-  echo "📦 Installing missing packages:$MISSING_PACKAGES..."
-  PACKAGES="$MISSING_PACKAGES"
-  install_packages
+if (( ${#MISSING_PACKAGES[@]} )); then
+  echo "📦 Installing missing packages: ${MISSING_PACKAGES[*]}..."
+  install_packages "${MISSING_PACKAGES[@]}"
 fi
 
 # --- 2. Install Tools (Latest Versions) ---

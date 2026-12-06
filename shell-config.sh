@@ -164,9 +164,21 @@ else
 fi
 
 # --- 6. Switch Shell ---
-if [[ "$SHELL" != "$(which zsh)" ]]; then
+login_user=$(id -un)
+zsh_path=$(command -v zsh)
+login_shell=${SHELL:-}
+if command -v getent >/dev/null; then
+  passwd_entry=$(getent passwd "$login_user")
+  login_shell=${passwd_entry##*:}
+fi
+
+if [[ ! "$login_shell" -ef "$zsh_path" ]]; then
   echo "🔄 Switching default shell to Zsh..."
-  sudo chsh -s "$(which zsh)" "$USER"
+  if command -v chsh >/dev/null; then
+    sudo chsh -s "$zsh_path" "$login_user"
+  else
+    sudo usermod -s "$zsh_path" "$login_user"
+  fi
 fi
 
 echo "✔ Setup complete. Logout and SSH back in to see changes!"
